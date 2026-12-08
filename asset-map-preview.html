@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEON CITY — Asset Map Preview</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d1c;color:#fff;font-family:Inter,system-ui,Segoe UI,sans-serif}canvas{display:block;width:100%;height:100%}body>canvas{position:fixed;inset:0;z-index:0}#hud{z-index:2}#actions{z-index:3}
+#hud{position:fixed;inset:0;pointer-events:none;padding:22px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(5,8,20,.7),transparent 24%,transparent 70%,rgba(5,8,20,.55))}
+.brand{font-size:12px;letter-spacing:4px;color:#77eaff;font-weight:800}.brand strong{display:block;font-size:clamp(24px,4vw,42px);letter-spacing:2px;color:#fff;margin-top:6px;text-shadow:0 0 24px #00bfff}
+#status{font-size:12px;color:#d8e9ff;margin-top:8px}.bottom{display:flex;align-items:end;justify-content:space-between;gap:12px}.hint{font-size:12px;color:#c4d5ed;line-height:1.7}.pill{border:1px solid rgba(105,220,255,.45);background:rgba(6,17,38,.7);padding:10px 14px;border-radius:99px;font-size:11px;letter-spacing:1.5px;color:#8deaff}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#080d1c;z-index:5;transition:opacity .5s}#loading.hide{opacity:0;pointer-events:none}.loadbox{text-align:center;max-width:320px;padding:24px}.spinner{width:34px;height:34px;border:2px solid #29415c;border-top-color:#72eaff;border-radius:50%;margin:0 auto 18px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}#loadtext{font-size:13px;color:#c6dcf4}
+#actions{position:fixed;right:20px;top:20px;display:flex;gap:8px;z-index:3}button{pointer-events:auto;background:rgba(6,17,38,.8);border:1px solid rgba(105,220,255,.45);color:#dffaff;padding:10px 13px;border-radius:9px;font-weight:700;cursor:pointer}
+@media(max-width:600px){#hud{padding:14px}.hint{max-width:230px;font-size:10px}#actions{right:12px;top:12px}button{padding:8px 10px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="loading"><div class="loadbox"><div class="spinner"></div><div id="loadtext">BUILDING NEON CITY…<br><br>Loading free 3D environment assets</div></div></div>
+<div id="actions"><button id="reset">RESET VIEW</button><button id="auto">AUTO FLYOVER: ON</button></div>
+<div id="hud"><div><div class="brand">NEON CITY DRIVE<strong>OPEN WORLD · MAP TEST</strong></div><div id="status">Loading 3D districts…</div></div><div class="bottom"><div class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan<br>Asset-based world preview — not yet connected to driving physics</div><div class="pill">FREE CC0 GLB ASSETS</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(()=>{
+const THREE_=THREE;
+const renderer=new THREE_.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE_.PCFSoftShadowMap;renderer.outputEncoding=THREE_.sRGBEncoding;renderer.toneMapping=THREE_.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
+const scene=new THREE_.Scene();scene.background=new THREE_.Color(0x9ab8d5);scene.fog=new THREE_.FogExp2(0x9ab8d5,.00048);
+const camera=new THREE_.PerspectiveCamera(56,innerWidth/innerHeight,.1,3000);camera.position.set(520,410,620);
+const controls=new THREE_.OrbitControls(camera,renderer.domElement);controls.target.set(0,18,0);controls.enableDamping=true;controls.dampingFactor=.045;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=80;controls.maxDistance=1250;
+scene.add(new THREE_.HemisphereLight(0xc8e6ff,0x273044,1.2));
+const sun=new THREE_.DirectionalLight(0xffd8ad,2.1);sun.position.set(-350,500,250);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-500;sun.shadow.camera.right=500;sun.shadow.camera.top=500;sun.shadow.camera.bottom=-500;scene.add(sun);
+const fill=new THREE_.DirectionalLight(0x6eabff,.65);fill.position.set(350,160,-400);scene.add(fill);
+const mat=(color,rough=.9,metal=0)=>new THREE_.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const ground=new THREE_.Mesh(new THREE_.PlaneGeometry(1500,1500),mat(0x52665b));ground.rotation.x=-Math.PI/2;ground.position.y=-1;ground.receiveShadow=true;scene.add(ground);
+const water=new THREE_.Mesh(new THREE_.PlaneGeometry(1000,800),new THREE_.MeshStandardMaterial({color:0x176d91,roughness:.22,metalness:.3,transparent:true,opacity:.94}));water.rotation.x=-Math.PI/2;water.position.set(-750,-.4,260);scene.add(water);
+// Sand coastline and shore
+const beach=new THREE_.Mesh(new THREE_.PlaneGeometry(250,800),mat(0xc6a77a));beach.rotation.x=-Math.PI/2;beach.position.set(-215,-.7,260);scene.add(beach);
+function road(points,width,color=0x252b33,y=0.15){const curve=new THREE_.CatmullRomCurve3(points.map(p=>new THREE_.Vector3(p[0],y,p[1])));const verts=[],uv=[],idx=[],steps=220;for(let i=0;i<=steps;i++){const t=i/steps,p=curve.getPoint(t),tan=curve.getTangent(t),side=new THREE_.Vector3(-tan.z,0,tan.x).normalize();verts.push(p.x+side.x*width/2,p.y,p.z+side.z*width/2,p.x-side.x*width/2,p.y,p.z-side.z*width/2);uv.push(0,t*20,1,t*20);if(i<steps){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}const g=new THREE_.BufferGeometry();g.setAttribute('position',new THREE_.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE_.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const m=new THREE_.Mesh(g,mat(color,.92));m.receiveShadow=true;scene.add(m);return curve}
+const mainRoad=road([[-450,40],[-320,20],[-190,-25],[-80,-15],[60,30],[190,80],[330,130],[460,180]],28);
+road([[-40,-400],[-10,-250],[10,-100],[40,80],[90,240],[160,420]],18);
+road([[-350,300],[-210,210],[-80,150],[40,100],[180,10],[350,-100]],16);
+// Road lane markings
+function lane(points){const curve=new THREE_.CatmullRomCurve3(points.map(p=>new THREE_.Vector3(p[0],.24,p[1])));for(let t=0;t<1;t+=.018){const p=curve.getPoint(t),tan=curve.getTangent(t);const dash=new THREE_.Mesh(new THREE_.BoxGeometry(2.8,.035,.22),new THREE_.MeshBasicMaterial({color:0xe9e2bd}));dash.position.copy(p);dash.rotation.y=Math.atan2(tan.x,tan.z);scene.add(dash)}}
+lane([[-450,40],[-320,20],[-190,-25],[-80,-15],[60,30],[190,80],[330,130],[460,180]]);
+// Elevated interchange bridge
+const bridgeCurve=road([[-170,-120],[-110,-75],[-40,-40],[50,-50],[130,-110],[220,-155]],14,0x343a43,16);
+for(let t=0;t<=1;t+=.08){const p=bridgeCurve.getPoint(t);const pillar=new THREE_.Mesh(new THREE_.BoxGeometry(2,16,2),mat(0x6b7480));pillar.position.set(p.x,8,p.z);pillar.castShadow=true;scene.add(pillar)}
+// Cable-stayed bridge over bay
+const bridge=road([[-320,180],[-260,220],[-190,255],[-100,270],[0,260]],12,0x5b6672,3);
+for(const x of[-230,-70]){const p=new THREE_.Mesh(new THREE_.BoxGeometry(2,68,2),mat(0xd8dce3,.5,.6));p.position.set(x,37,bridge.getPoint(x===-230?.28:.78).z);scene.add(p);for(let j=-5;j<=5;j++){const cable=new THREE_.Line(new THREE_.BufferGeometry().setFromPoints([new THREE_.Vector3(x,68,bridge.getPoint(x===-230?.28:.78).z),new THREE_.Vector3(x+j*9,4,bridge.getPoint(x===-230?.28:.78).z+18)]),new THREE_.LineBasicMaterial({color:0xe6e8ed}));scene.add(cable)}}
+// Distant mountain ring
+for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=610+Math.sin(i*3.7)*35,h=90+((i*37)%120);const m=new THREE_.Mesh(new THREE_.ConeGeometry(55+((i*13)%25),h,6),mat(i%3===0?0x526879:0x657b82));m.position.set(Math.cos(a)*r,h/2-8,Math.sin(a)*r);m.rotation.y=i*.4;m.castShadow=true;scene.add(m)}
+// Palm tree silhouettes for the coastal boulevard
+function palm(x,z,s=1){const group=new THREE_.Group();const trunk=new THREE_.Mesh(new THREE_.CylinderGeometry(.32*s,.55*s,7*s,7),mat(0x76523b));trunk.position.y=3.5*s;group.add(trunk);for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=new THREE_.Mesh(new THREE_.ConeGeometry(.38*s,5.5*s,5),mat(0x2b7654));leaf.position.set(Math.cos(a)*1.9*s,7*s+Math.sin(i*1.4)*.5*s,Math.sin(a)*1.9*s);leaf.rotation.z=-Math.cos(a)*.75;leaf.rotation.x=Math.sin(a)*.75;group.add(leaf)}group.position.set(x,0,z);scene.add(group)}
+for(let i=0;i<34;i++){const z=-120+i*22;palm(-205,z,.8+Math.sin(i)*.18);if(i%2===0)palm(-185,z+7,.72)}
+// City avenue street lamps
+for(let i=0;i<18;i++){const x=-160+i*19;const pole=new THREE_.Mesh(new THREE_.CylinderGeometry(.16,.2,8,6),mat(0x303944,.55,.7));pole.position.set(x,4,120);scene.add(pole);const arm=new THREE_.Mesh(new THREE_.BoxGeometry(2,.14,.14),mat(0x303944));arm.position.set(x+1,7.7,120);scene.add(arm);const lamp=new THREE_.PointLight(0x75dfff,1.5,24);lamp.position.set(x+1,7.4,120);scene.add(lamp)}
+// Loading and placing real CC0 scene models
+const loader=new THREE_.GLTFLoader();let loaded=0,failed=0;const total=3;
+function addAsset(url,position,scale,rotation,label){return new Promise(resolve=>loader.load(url,g=>{const root=g.scene;root.position.set(...position);root.scale.setScalar(scale);root.rotation.y=rotation;root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(root);loaded++;document.getElementById('status').textContent=label+' loaded · '+loaded+'/'+total+' districts ready';resolve(root)},undefined,e=>{failed++;document.getElementById('status').textContent='Some asset failed to load ('+failed+') — check connection';resolve(null)}))}
+const assets=[
+ addAsset('https://cdn.3dassets.dev/assets/23281/v1/model.glb',[0,0,0],1,0,'Downtown arcology'),
+ addAsset('https://cdn.3dassets.dev/assets/19601/v1/model.glb',[-290,0,150],2.2,Math.PI/2,'Coastal harbour'),
+ addAsset('https://cdn.3dassets.dev/assets/19143/v1/model.glb',[250,0,-170],1.55,-Math.PI/2,'Stadium district')
+];
+Promise.all(assets).then(()=>{document.getElementById('loadtext').innerHTML=failed?'Map loaded with '+failed+' missing asset(s).':'MAP ASSETS LOADED<br><br>Starting aerial view…';setTimeout(()=>document.getElementById('loading').classList.add('hide'),900);});
+let auto=true,clock=new THREE_.Clock(),elapsed=0;document.getElementById('auto').onclick=()=>{auto=!auto;document.getElementById('auto').textContent='AUTO FLYOVER: '+(auto?'ON':'OFF')};document.getElementById('reset').onclick=()=>{camera.position.set(520,410,620);controls.target.set(0,18,0);controls.update();auto=false;document.getElementById('auto').textContent='AUTO FLYOVER: OFF'};
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;if(auto){const a=elapsed*.035;camera.position.x=Math.cos(a)*640;camera.position.z=Math.sin(a)*640;camera.position.y=360+Math.sin(elapsed*.18)*65;controls.target.set(Math.sin(a*.7)*65,18,Math.cos(a*.7)*65)}controls.update();renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
